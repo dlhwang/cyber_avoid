@@ -13,6 +13,8 @@ export default function App() {
 
   const [difficulty, setDifficulty] = useState('normal');
   const [skin, setSkin] = useState('cyan');
+  const [controlMode, setControlMode] = useState('relative'); // 'relative' | 'direct' | 'dpad'
+  const [showGuide, setShowGuide] = useState(false);
   const [muted, setMuted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [autoPilot, setAutoPilot] = useState(false);
@@ -75,26 +77,26 @@ export default function App() {
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      padding: '20px 10px',
+      padding: '10px 8px',
       width: '100%',
-      maxWidth: '480px',
+      maxWidth: '440px',
       margin: '0 auto'
     }}>
       {/* Title Bar */}
-      <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-        <h1 className="cyber-font glow-text-cyan" style={{
-          fontSize: '2rem',
+      <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+        <h1 className="cyber-font glow-text-cyan app-title-h1" style={{
+          fontSize: '1.7rem',
           fontWeight: 900,
-          letterSpacing: '3px',
+          letterSpacing: '2px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '10px'
+          gap: '8px'
         }}>
-          <Gamepad2 size={32} color="#00f0ff" /> CYBER AVOID
+          <Gamepad2 size={26} color="#00f0ff" /> CYBER AVOID
         </h1>
-        <p style={{ color: 'var(--text-dim)', fontSize: '0.85rem', marginTop: '2px' }}>
-          초간단 아케이드 네온 장애물 피하기
+        <p style={{ color: 'var(--text-dim)', fontSize: '0.78rem', marginTop: '2px' }}>
+          모바일/데스크톱 완벽 최적화 아케이드
         </p>
       </div>
 
@@ -116,6 +118,7 @@ export default function App() {
       <AvoidGame
         difficulty={difficulty}
         skin={skin}
+        controlMode={controlMode}
         muted={muted}
         isPaused={isPaused}
         autoPilot={autoPilot}
@@ -125,38 +128,51 @@ export default function App() {
         onGameOver={handleGameOver}
       />
 
-      {/* Settings / Skin & Difficulty Panel */}
+      {/* Settings / Skin & Difficulty & Control Panel */}
       <SkinSelector
         difficulty={difficulty}
         setDifficulty={setDifficulty}
         skin={skin}
         setSkin={setSkin}
+        controlMode={controlMode}
+        setControlMode={setControlMode}
       />
 
       {/* Controls & Powerups Guide */}
       <div className="glass-panel" style={{
         width: '100%',
         maxWidth: '400px',
-        padding: '14px 16px',
-        marginTop: '12px',
-        fontSize: '0.8rem',
+        padding: '10px 14px',
+        marginTop: '8px',
+        fontSize: '0.78rem',
         color: 'var(--text-dim)'
       }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
+          justifyContent: 'space-between',
           color: 'var(--text-main)',
           fontWeight: 600,
-          marginBottom: '6px'
-        }}>
-          <Info size={14} color="#00f0ff" /> 게임 가이드 및 조작법
+          cursor: 'pointer'
+        }}
+        onClick={() => setShowGuide((prev) => !prev)}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Info size={14} color="#00f0ff" /> 게임 가이드 및 모바일 조작법
+          </div>
+          <span style={{ fontSize: '0.7rem', color: 'var(--accent-cyan)' }}>
+            {showGuide ? '접기 ▲' : '열기 ▼'}
+          </span>
         </div>
-        <ul style={{ paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-          <li><b>조작:</b> 키보드 방향키(↑ ↓ ← →) / WASD / 터치 드래그</li>
-          <li><b>일시정지:</b> [P] 키 또는 [ESC] 키</li>
-          <li><b>아이템:</b> 🛡️ 쉴드(보호막) | ⏳ 슬로우모션 | 💣 폭탄 | 2X 점수2배</li>
-        </ul>
+
+        {showGuide && (
+          <ul style={{ paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
+            <li><b>모바일 조작:</b> 화면 어느 곳이든 터치 후 상대적 드래그 (손가락으로 기체가 가려지지 않음)</li>
+            <li><b>조작 방식:</b> 상대적 드래그 / 손가락 따라가기 / 가상 D-Pad 중 선택 가능</li>
+            <li><b>키보드:</b> 방향키(↑ ↓ ← →) / WASD | <b>일시정지:</b> [P] / [ESC]</li>
+            <li><b>아이템:</b> 🛡️ 쉴드(보호막) | ⏳ 슬로우모션 | 💣 폭탄 | 2X 점수2배</li>
+          </ul>
+        )}
       </div>
 
       {/* Game Over Modal */}

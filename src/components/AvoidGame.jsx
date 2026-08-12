@@ -5,6 +5,7 @@ import { sound } from '../utils/audio';
 export default function AvoidGame({ 
   difficulty = 'normal', 
   skin = 'cyan', 
+  controlMode = 'relative', // 'relative' | 'direct' | 'dpad'
   muted = false,
   onGameOver,
   isPaused,
@@ -48,6 +49,8 @@ export default function AvoidGame({
     lasers: [],
     keys: { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false, KeyA: false, KeyD: false, KeyW: false, KeyS: false },
     touchTarget: null,
+    lastScreenTouch: null,
+    isTouching: false,
     frame: 0,
     score: 0,
     combo: 0,
@@ -129,8 +132,9 @@ export default function AvoidGame({
     };
   }, [onPauseToggle]);
 
-  // Touch / Pointer controls for canvas
+  // Mouse Pointer controls for desktop canvas
   const handlePointerDown = (e) => {
+    if (e.pointerType === 'touch') return; // Handled by native non-passive touch listener below
     if (!canvasRef.current || !isPlaying || isPaused || gameOver) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const touchX = (e.clientX - rect.left) * (canvasRef.current.width / rect.width);
@@ -139,6 +143,7 @@ export default function AvoidGame({
   };
 
   const handlePointerMove = (e) => {
+    if (e.pointerType === 'touch') return;
     if (gameState.current.touchTarget && e.buttons > 0) {
       const rect = canvasRef.current.getBoundingClientRect();
       const touchX = (e.clientX - rect.left) * (canvasRef.current.width / rect.width);
@@ -147,9 +152,78 @@ export default function AvoidGame({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e) => {
+    if (e.pointerType === 'touch') return;
     gameState.current.touchTarget = null;
   };
+
+  // Native Non-Passive Touch Listeners for Mobile (Completely eliminates vertical page scroll on touch)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleTouchStart = (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const rect = canvas.getBoundingClientRect();
+        const touchX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+        const touchY = (touch.clientY - rect.top) * (canvas.height / rect.height);
+
+        gameState.current.lastScreenTouch = { x: touch.clientX, y: touch.clientY };
+        gameState.current.touchTarget = { x: touchX, y: touchY };
+        gameState.current.isTouching = true;
+      }
+    };
+
+    const handleTouchMove = (e) => {
+      if (e.touches.length > 0 && gameState.current.isTouching) {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const rect = canvas.getBoundingClientRect();
+
+        if (controlMode === 'relative') {
+          // Relative drag: delta movement based on screen touch delta
+          if (gameState.current.lastScreenTouch) {
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const deltaX = (touch.clientX - gameState.current.lastScreenTouch.x) * scaleX * 1.3;
+            const deltaY = (touch.clientY - gameState.current.lastScreenTouch.y) * scaleY * 1.3;
+
+            gameState.current.player.x += deltaX;
+            gameState.current.player.y += deltaY;
+            gameState.current.player.x = Math.max(0, Math.min(canvas.width - gameState.current.player.size, gameState.current.player.x));
+            gameState.current.player.y = Math.max(0, Math.min(canvas.height - gameState.current.player.size, gameState.current.player.y));
+          }
+          gameState.current.lastScreenTouch = { x: touch.clientX, y: touch.clientY };
+        } else {
+          // Direct follow with Y offset (-35px above finger tip)
+          const touchX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+          const touchY = (touch.clientY - rect.top) * (canvas.height / rect.height) - 35;
+          gameState.current.touchTarget = { x: touchX, y: touchY };
+        }
+      }
+    };
+
+    const handleTouchEnd = (e) => {
+      e.preventDefault();
+      gameState.current.isTouching = false;
+      gameState.current.touchTarget = null;
+      gameState.current.lastScreenTouch = null;
+    };
+
+    canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+    canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
+    return () => {
+      canvas.removeEventListener('touchstart', handleTouchStart);
+      canvas.removeEventListener('touchmove', handleTouchMove);
+      canvas.removeEventListener('touchend', handleTouchEnd);
+      canvas.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [controlMode]);
 
   // Trigger Bomb Powerup (clears screen)
   const triggerBomb = () => {
@@ -754,7 +828,7 @@ export default function AvoidGame({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
       {/* Game Canvas Container */}
       <div className={`game-canvas-wrapper ${isShaking ? 'shake' : ''}`}>
         <canvas
@@ -812,6 +886,60 @@ export default function AvoidGame({
           </div>
         )}
       </div>
+
+      {/* Virtual D-Pad Touch Controls */}
+      {controlMode === 'dpad' && (
+        <div className="touch-controls" style={{ margin: '10px auto 0' }}>
+          <div />
+          <button
+            className="touch-btn"
+            onTouchStart={(e) => { e.preventDefault(); gameState.current.keys.ArrowUp = true; }}
+            onTouchEnd={(e) => { e.preventDefault(); gameState.current.keys.ArrowUp = false; }}
+            onMouseDown={() => { gameState.current.keys.ArrowUp = true; }}
+            onMouseUp={() => { gameState.current.keys.ArrowUp = false; }}
+          >
+            ▲
+          </button>
+          <div />
+          <button
+            className="touch-btn"
+            onTouchStart={(e) => { e.preventDefault(); gameState.current.keys.ArrowLeft = true; }}
+            onTouchEnd={(e) => { e.preventDefault(); gameState.current.keys.ArrowLeft = false; }}
+            onMouseDown={() => { gameState.current.keys.ArrowLeft = true; }}
+            onMouseUp={() => { gameState.current.keys.ArrowLeft = false; }}
+          >
+            ◀
+          </button>
+          <button
+            className="touch-btn"
+            onClick={triggerBomb}
+            style={{ background: 'rgba(255, 0, 127, 0.2)', borderColor: '#ff007f', color: '#ff007f' }}
+            title="폭탄 사용"
+          >
+            💣
+          </button>
+          <button
+            className="touch-btn"
+            onTouchStart={(e) => { e.preventDefault(); gameState.current.keys.ArrowRight = true; }}
+            onTouchEnd={(e) => { e.preventDefault(); gameState.current.keys.ArrowRight = false; }}
+            onMouseDown={() => { gameState.current.keys.ArrowRight = true; }}
+            onMouseUp={() => { gameState.current.keys.ArrowRight = false; }}
+          >
+            ▶
+          </button>
+          <div />
+          <button
+            className="touch-btn"
+            onTouchStart={(e) => { e.preventDefault(); gameState.current.keys.ArrowDown = true; }}
+            onTouchEnd={(e) => { e.preventDefault(); gameState.current.keys.ArrowDown = false; }}
+            onMouseDown={() => { gameState.current.keys.ArrowDown = true; }}
+            onMouseUp={() => { gameState.current.keys.ArrowDown = false; }}
+          >
+            ▼
+          </button>
+          <div />
+        </div>
+      )}
     </div>
   );
 }
